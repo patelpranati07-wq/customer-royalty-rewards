@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+if (!in_array('sqlite', PDO::getAvailableDrivers(), true)) { echo "SKIP: pdo_sqlite is not enabled; install/enable it to run the automated tests.\n"; exit(0); }
 require dirname(__DIR__).'/app/LoyaltyService.php';
 function ok(bool $condition,string $message): void { if(!$condition) { fwrite(STDERR,"FAIL: $message\n"); exit(1); } echo "PASS: $message\n"; }
 $db=new PDO('sqlite::memory:'); $db->setAttribute(PDO::ATTR_ERRMODE,PDO::ERRMODE_EXCEPTION); $db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE,PDO::FETCH_ASSOC); $db->exec('PRAGMA foreign_keys=ON');
