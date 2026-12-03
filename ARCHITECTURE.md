@@ -1,7 +1,7 @@
 # Architecture
 
 ## Stack choice
-Plain PHP 8.1+ with PDO/SQLite was selected because the assignment explicitly requests PHP, the project is small enough not to need a framework, and SQLite makes the demo reproducible on a laptop. Server-rendered pages keep the code explainable. Vanilla CSS/JS avoids build tooling.
+Plain PHP 8.1+ with PDO/MySQL was selected because the assignment explicitly requests PHP, the project is small enough not to need a framework, and MySQL matches the requested relational database setup. Server-rendered pages keep the code explainable. Vanilla CSS/JS avoids build tooling.
 
 ## Main components
 - `public/index.php`: front controller and route dispatch.
@@ -10,7 +10,7 @@ Plain PHP 8.1+ with PDO/SQLite was selected because the assignment explicitly re
 - `app/Helpers.php`: escaping, CSRF, redirects, flash messages.
 - `app/LoyaltyService.php`: secure code generation, issuance, redemption, reward claims.
 - `app/Views.php`: shared page layout and page rendering.
-- `storage/loyalty.sqlite`: runtime database.
+- MySQL database `customer_loyalty`: persistent application data; tables are created automatically on first run.
 
 ## Data model
 - **users**: email (unique), password hash, role (`customer`/`admin`), points, creation time.
@@ -35,7 +35,7 @@ flowchart TD
     ADMIN[Factory admin] -->|Dashboard / manage| WEB
     WEB --> AUTH[Session + role checks]
     WEB --> SVC
-    SVC --> DB[(SQLite database)]
+    SVC --> DB[(MySQL database)]
     DB --> U[Users and points]
     DB --> BC[Hashed one-time box codes]
     DB --> RW[Rewards and claims]

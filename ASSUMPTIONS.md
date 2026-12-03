@@ -7,7 +7,7 @@
 5. **A code is not bound to a customer until first successful redemption.** This supports legitimate resale/gifting while preventing second use. Once redeemed, it is permanently consumed.
 6. **Rewards are configured by the admin and claimed using points.** Reward claims deduct points immediately and appear in the activity log. Fulfilment is handled manually by factory staff in this prototype.
 7. **Admin access is a single seeded demonstration role.** Real deployments should support multiple staff roles, admin invitation, password rotation, and audit controls.
-8. **SQLite is used instead of a hosted database.** It removes setup friction for assessment/demo use while still enforcing unique constraints and transactions. MySQL/PostgreSQL can replace it for production scale.
+8. **MySQL stores the application data.** MySQL with InnoDB tables provides relational constraints and transactional updates for points, box-code redemption, and reward claims. The database is created by the user and the app creates its tables automatically.
 9. **The website is English-only and responsive.** No localization requirement was provided.
 10. **No payment, retailer POS, shipping, or inventory integration is included.** The unique box code is the purchase evidence available to the system.
 11. **The factory sees aggregate counts, recent activity, code batch creation, rewards, and redemption history.** These are the minimum monitoring/management functions inferred from the owner requirement.

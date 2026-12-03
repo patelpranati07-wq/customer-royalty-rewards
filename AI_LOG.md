@@ -3,7 +3,7 @@
 This log records representative prompts, decisions, and corrections made while building the project. The developer must be able to explain the final implementation.
 
 1. **Prompt:** “Design a small PHP loyalty website for boxed products with customer and factory-admin roles.”  
-   **Outcome:** Chose plain PHP, SQLite, server-rendered pages, and separate service/auth/helper files. Reviewed the architecture and kept the scope small enough to demo.
+   **Outcome:** Initially chose plain PHP, then updated the project to MySQL as requested; retained server-rendered pages, and separate service/auth/helper files. Reviewed the architecture and kept the scope small enough to demo.
 
 2. **Prompt:** “How should a customer prove a purchase without retailer integration?”  
    **Outcome:** Use a unique one-time code printed inside each box. Documented the limitation that a stolen unused code can be claimed by its first holder.
@@ -31,3 +31,6 @@ This log records representative prompts, decisions, and corrections made while b
 
 8. **Prompt:** “Create a test plan for the demo.”  
    **Outcome:** Added an automated SQLite test script and manual browser test checklist. The test script is runnable with PHP CLI and requires `pdo_sqlite`.
+
+9. **Prompt:** “Database I want in MySQL.”  
+   **Outcome:** Replaced the SQLite connection and schema with PDO MySQL/InnoDB, added MySQL environment settings and a database creation script, and updated setup instructions. The app creates tables and demo records on first request after the MySQL database is created.

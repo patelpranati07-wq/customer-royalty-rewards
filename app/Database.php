@@ -6,16 +6,36 @@ final class Database {
 
     public static function connection(): PDO {
         if (self::$pdo) return self::$pdo;
-        $path = getenv('DB_PATH') ?: dirname(__DIR__) . '/storage/loyalty.sqlite';
-        if (!str_starts_with($path, DIRECTORY_SEPARATOR)) $path = dirname(__DIR__) . '/' . $path;
-        $dir = dirname($path);
-        if (!is_dir($dir)) mkdir($dir, 0775, true);
-        self::$pdo = new PDO('sqlite:' . $path, null, null, [
+
+        // Load project-root .env values when present (existing process variables take priority).
+        $envFile = dirname(__DIR__) . '/.env';
+        if (is_file($envFile) && is_readable($envFile)) {
+            foreach (file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+                $line = trim($line);
+                if ($line === '' || str_starts_with($line, '#') || !str_contains($line, '=')) continue;
+                [$key, $value] = explode('=', $line, 2);
+                $key = trim($key); $value = trim($value);
+                if ($key !== '' && getenv($key) === false) {
+                    putenv($key . '=' . $value);
+                    $_ENV[$key] = $value;
+                }
+            }
+        }
+
+        $host = getenv('DB_HOST') ?: '127.0.0.1';
+        $port = getenv('DB_PORT') ?: '3306';
+        $name = getenv('DB_NAME') ?: 'customer_loyalty';
+        $user = getenv('DB_USER') ?: 'root';
+        $pass = getenv('DB_PASS') ?: '';
+        $charset = 'utf8mb4';
+
+        $dsn = "mysql:host={$host};port={$port};dbname={$name};charset={$charset}";
+        self::$pdo = new PDO($dsn, $user, $pass, [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES => false,
         ]);
-        self::$pdo->exec('PRAGMA foreign_keys = ON');
-        self::$pdo->exec('PRAGMA busy_timeout = 5000');
+
         self::schema(self::$pdo);
         self::seed(self::$pdo);
         return self::$pdo;
@@ -23,37 +43,64 @@ final class Database {
 
     private static function schema(PDO $db): void {
         $db->exec("CREATE TABLE IF NOT EXISTS users (
-            id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,
-            email TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL,
-            role TEXT NOT NULL DEFAULT 'customer' CHECK(role IN ('customer','admin')),
-            points INTEGER NOT NULL DEFAULT 0 CHECK(points >= 0), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-        )");
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            name VARCHAR(120) NOT NULL,
+            email VARCHAR(190) NOT NULL UNIQUE,
+            password_hash VARCHAR(255) NOT NULL,
+            role ENUM('customer','admin') NOT NULL DEFAULT 'customer',
+            points INT NOT NULL DEFAULT 0,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            CONSTRAINT chk_users_points CHECK (points >= 0)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
         $db->exec("CREATE TABLE IF NOT EXISTS box_codes (
-            id INTEGER PRIMARY KEY AUTOINCREMENT, code_hash TEXT NOT NULL UNIQUE,
-            points_value INTEGER NOT NULL DEFAULT 10, batch_id TEXT NOT NULL,
-            redeemed_by INTEGER NULL REFERENCES users(id), redeemed_at TEXT NULL,
-            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-        )");
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            code_hash CHAR(64) NOT NULL UNIQUE,
+            points_value INT NOT NULL DEFAULT 10,
+            batch_id VARCHAR(40) NOT NULL,
+            redeemed_by BIGINT UNSIGNED NULL,
+            redeemed_at TIMESTAMP NULL DEFAULT NULL,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            CONSTRAINT fk_box_codes_user FOREIGN KEY (redeemed_by) REFERENCES users(id),
+            INDEX idx_box_codes_batch (batch_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
         $db->exec("CREATE TABLE IF NOT EXISTS rewards (
-            id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '',
-            point_cost INTEGER NOT NULL CHECK(point_cost > 0), active INTEGER NOT NULL DEFAULT 1,
-            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-        )");
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            name VARCHAR(160) NOT NULL,
+            description TEXT NOT NULL,
+            point_cost INT NOT NULL,
+            active TINYINT(1) NOT NULL DEFAULT 1,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            CONSTRAINT chk_rewards_point_cost CHECK (point_cost > 0)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
         $db->exec("CREATE TABLE IF NOT EXISTS redemptions (
-            id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id),
-            code_id INTEGER NOT NULL UNIQUE REFERENCES box_codes(id), points_earned INTEGER NOT NULL,
-            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-        )");
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            user_id BIGINT UNSIGNED NOT NULL,
+            code_id BIGINT UNSIGNED NOT NULL UNIQUE,
+            points_earned INT NOT NULL,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            CONSTRAINT fk_redemptions_user FOREIGN KEY (user_id) REFERENCES users(id),
+            CONSTRAINT fk_redemptions_code FOREIGN KEY (code_id) REFERENCES box_codes(id),
+            INDEX idx_redemptions_user (user_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
         $db->exec("CREATE TABLE IF NOT EXISTS reward_claims (
-            id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id),
-            reward_id INTEGER NOT NULL REFERENCES rewards(id), points_spent INTEGER NOT NULL,
-            status TEXT NOT NULL DEFAULT 'Pending', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-        )");
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            user_id BIGINT UNSIGNED NOT NULL,
+            reward_id BIGINT UNSIGNED NOT NULL,
+            points_spent INT NOT NULL,
+            status VARCHAR(30) NOT NULL DEFAULT 'Pending',
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            CONSTRAINT fk_reward_claims_user FOREIGN KEY (user_id) REFERENCES users(id),
+            CONSTRAINT fk_reward_claims_reward FOREIGN KEY (reward_id) REFERENCES rewards(id),
+            INDEX idx_reward_claims_user (user_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     }
 
     private static function seed(PDO $db): void {
-        $count = (int)$db->query("SELECT COUNT(*) FROM users")->fetchColumn();
-        if ($count === 0) {
+        if ((int)$db->query("SELECT COUNT(*) FROM users")->fetchColumn() === 0) {
             $s = $db->prepare("INSERT INTO users(name,email,password_hash,role,points) VALUES(?,?,?,?,?)");
             $s->execute(['Factory Admin','admin@example.com',password_hash('Admin123!', PASSWORD_DEFAULT),'admin',0]);
             $s->execute(['Demo Customer','customer@example.com',password_hash('Customer123!', PASSWORD_DEFAULT),'customer',0]);
@@ -65,10 +112,9 @@ final class Database {
             $s->execute(['₹500 product voucher','A ₹500 discount on your next eligible purchase.',400]);
         }
         if ((int)$db->query("SELECT COUNT(*) FROM box_codes")->fetchColumn() === 0) {
-            $batch = 'DEMO-SEED';
+            $s = $db->prepare("INSERT INTO box_codes(code_hash,points_value,batch_id) VALUES(?,?,?)");
             foreach (['BOX-7K4M-9Q2P','BOX-8R3N-5W6T','BOX-2H9D-4C7V','BOX-6P1A-8L3X','BOX-5T8B-2M4J'] as $code) {
-                $s = $db->prepare("INSERT OR IGNORE INTO box_codes(code_hash,points_value,batch_id) VALUES(?,?,?)");
-                $s->execute([hash('sha256', $code),10,$batch]);
+                $s->execute([hash('sha256', $code),10,'DEMO-SEED']);
             }
         }
     }
