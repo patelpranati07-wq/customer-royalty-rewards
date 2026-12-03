@@ -1,6 +1,6 @@
 # BoxPerks — Customer Loyalty Rewards
 
-A PHP website for a factory that sells boxed physical products. Customers register, enter the one-time code printed inside/on a product box, and earn points. Factory staff use an admin dashboard to issue codes, configure rewards, review redemptions, and monitor activity.
+A PHP website for a factory that sells boxed physical products. Customers register, enter the one-time code printed inside/on a product box, and earn points. Factory staff use a production dashboard to create product-box records; each box automatically receives its own permanent, one-time redeem code. Staff can also issue bulk batches, configure rewards, review redemptions, and monitor activity.
 
 ## Tech stack
 - PHP 8.1+ (plain PHP; no framework)
@@ -45,9 +45,14 @@ Demo accounts are created automatically on first run. Change these passwords bef
 1. Sign in as the customer and open **Redeem code**.
 2. Enter a code from the sample code list below. Each code can be redeemed only once globally.
 3. View the updated points balance and available rewards.
-4. Sign out and sign in as admin to view the dashboard, create batches of codes, add/edit rewards, and review redemption activity.
+4. Sign out and sign in as admin to open the Factory dashboard. Use **Create a product box** for an individual box: submitting the box label automatically creates the box record and a unique code. Print the displayed code inside that physical box. The code is shown only once; the database stores its hash. For a production run, use **Bulk production batch** to generate codes for up to 500 boxes in one operation. Customers never need admin access; they only sign in to redeem the code printed in their own box.
 
-### Sample single-use codes
+### Automatic product-box code generation
+The `product_boxes` table links each issued box to exactly one row in `box_codes`. Creating a product box and issuing its code happen in one database transaction, so a box cannot be saved without its code or vice versa. Every code is generated using secure randomness and can be redeemed only once. The factory dashboard lists the latest created boxes and whether their codes have been redeemed.
+
+Note: In this starter website, the box-creation form is the event that triggers code generation. If your factory already uses separate inventory, billing, ERP, or packaging software, that software must be connected to this app (API/integration) to trigger code creation automatically without a staff member submitting the form.
+
+## Sample single-use codes
 `BOX-7K4M-9Q2P`, `BOX-8R3N-5W6T`, `BOX-2H9D-4C7V`, `BOX-6P1A-8L3X`, `BOX-5T8B-2M4J`
 
 ## Security notes

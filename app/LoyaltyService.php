@@ -19,6 +19,34 @@ final class LoyaltyService {
             $db->commit(); return $plain;
         } catch(Throwable $e) { if($db->inTransaction()) $db->rollBack(); throw $e; }
     }
+    /** Create one physical product box and issue its permanent one-time code. */
+    public static function createProductBox(PDO $db, string $label, int $createdBy, int $points=10): array {
+        $label = trim($label);
+        if ($label === '' || mb_strlen($label) > 120) throw new InvalidArgumentException('Enter a box label (maximum 120 characters).');
+        if ($points < 1 || $points > 1000) throw new InvalidArgumentException('Points must be between 1 and 1000.');
+        $db->beginTransaction();
+        try {
+            do {
+                $code = self::generateCode();
+                $hash = hash('sha256', $code);
+                $check = $db->prepare('SELECT 1 FROM box_codes WHERE code_hash=?');
+                $check->execute([$hash]);
+            } while ($check->fetchColumn());
+            $batch = 'BOX-' . strtoupper(bin2hex(random_bytes(6)));
+            $ins = $db->prepare('INSERT INTO box_codes(code_hash,points_value,batch_id) VALUES(?,?,?)');
+            $ins->execute([$hash, $points, $batch]);
+            $codeId = (int)$db->lastInsertId();
+            $box = $db->prepare('INSERT INTO product_boxes(box_label,code_id,created_by) VALUES(?,?,?)');
+            $box->execute([$label, $codeId, $createdBy]);
+            $boxId = (int)$db->lastInsertId();
+            $db->commit();
+            return ['box_id'=>$boxId, 'label'=>$label, 'code'=>$code];
+        } catch (Throwable $e) {
+            if ($db->inTransaction()) $db->rollBack();
+            throw $e;
+        }
+    }
+
     public static function redeem(PDO $db, int $userId, string $code): int {
         $code=strtoupper(preg_replace('/\s+/', '', trim($code)));
         if (!preg_match('/^BOX-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/',$code)) throw new RuntimeException('That code is invalid or has already been used.');

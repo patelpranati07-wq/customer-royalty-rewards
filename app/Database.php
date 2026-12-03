@@ -65,6 +65,16 @@ final class Database {
             INDEX idx_box_codes_batch (batch_id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
+        $db->exec("CREATE TABLE IF NOT EXISTS product_boxes (
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            box_label VARCHAR(120) NOT NULL,
+            code_id BIGINT UNSIGNED NOT NULL UNIQUE,
+            created_by BIGINT UNSIGNED NULL,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            CONSTRAINT fk_product_boxes_code FOREIGN KEY (code_id) REFERENCES box_codes(id),
+            CONSTRAINT fk_product_boxes_admin FOREIGN KEY (created_by) REFERENCES users(id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
         $db->exec("CREATE TABLE IF NOT EXISTS rewards (
             id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
             name VARCHAR(160) NOT NULL,

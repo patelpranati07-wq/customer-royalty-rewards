@@ -16,7 +16,7 @@ final class Auth {
         $u=$s->fetch(); if ($u) $_SESSION['user']=$u; else unset($_SESSION['user']);
     }
     public static function requireLogin(): array {
-        $u=self::user(); if (!$u) redirect('/?page=login'); return $u;
+        $u=self::user(); if (!$u) redirect('./?page=login'); return $u;
     }
     public static function requireAdmin(): array {
         $u=self::requireLogin(); if ($u['role']!=='admin') { http_response_code(403); exit('Access denied.'); } return $u;
